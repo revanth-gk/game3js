@@ -118,27 +118,30 @@ export function createCeiling(w: number, d: number, h: number): THREE.Mesh {
 }
 
 /** Create a corridor section. */
-export function createCorridor(length: number, width: number, height: number): THREE.Group {
+export function createCorridor(length: number, width: number, height: number): { group: THREE.Group, walls: THREE.Mesh[] } {
   const group = new THREE.Group();
+  const walls: THREE.Mesh[] = [];
   group.add(createFloor(width, length));
   group.add(createCeiling(width, length, height));
   const leftWall = createWallPanel(length, height);
   leftWall.position.set(-width / 2, height / 2, 0);
   leftWall.rotation.y = Math.PI / 2;
   group.add(leftWall);
+  walls.push(leftWall);
   const rightWall = createWallPanel(length, height);
   rightWall.position.set(width / 2, height / 2, 0);
   rightWall.rotation.y = -Math.PI / 2;
   group.add(rightWall);
+  walls.push(rightWall);
   // Wall trim strips (emissive)
   const trimMat = new THREE.MeshBasicMaterial({ color: 0x001a33 });
   [-1, 1].forEach(side => {
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(length, 0.02, 0.02), trimMat);
-    trim.position.set(0, 0.9, side * (width / 2 - 0.05));
-    trim.rotation.y = side > 0 ? 0 : 0;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, length), trimMat);
+    trim.position.set(side * (width / 2 - 0.05), 0.9, 0);
+    trim.rotation.y = 0;
     group.add(trim);
   });
-  return group;
+  return { group, walls };
 }
 
 /** Create space window (viewport to the void). */

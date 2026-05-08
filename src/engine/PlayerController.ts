@@ -303,26 +303,51 @@ export class PlayerController {
     const moveX = this.direction.x * Math.cos(yaw) - this.direction.z * Math.sin(yaw);
     const moveZ = this.direction.x * Math.sin(yaw) + this.direction.z * Math.cos(yaw);
 
-    // Apply movement
-    const newX = this.body.position.x + moveX * speed * delta;
-    const newZ = this.body.position.z + moveZ * speed * delta;
+    const deltaX = moveX * speed * delta;
+    const deltaZ = moveZ * speed * delta;
 
-    // Simple wall collision check using raycaster
-    const moveDir = new THREE.Vector3(moveX, 0, moveZ).normalize();
-    if (moveDir.length() > 0 && this.collisionObjects.length > 0) {
-      this.raycaster.set(
-        new THREE.Vector3(this.body.position.x, this.body.position.y + 0.8, this.body.position.z),
-        moveDir
-      );
-      this.raycaster.far = speed * delta + 0.4;
-      const hits = this.raycaster.intersectObjects(this.collisionObjects, true);
-      if (hits.length === 0) {
-        this.body.position.x = newX;
-        this.body.position.z = newZ;
+    if (this.collisionObjects.length > 0 && (Math.abs(deltaX) > 0 || Math.abs(deltaZ) > 0)) {
+      const origin = new THREE.Vector3(this.body.position.x, this.body.position.y + 0.8, this.body.position.z);
+      const radius = 0.3; // Player radius
+      
+      let canMoveX = true;
+      let canMoveZ = true;
+
+      // Check X axis
+      if (Math.abs(deltaX) > 0) {
+        this.raycaster.set(origin, new THREE.Vector3(Math.sign(deltaX), 0, 0));
+        this.raycaster.far = Math.abs(deltaX) + radius;
+        if (this.raycaster.intersectObjects(this.collisionObjects, true).length > 0) {
+          canMoveX = false;
+        }
       }
+      
+      // Check Z axis
+      if (Math.abs(deltaZ) > 0) {
+        this.raycaster.set(origin, new THREE.Vector3(0, 0, Math.sign(deltaZ)));
+        this.raycaster.far = Math.abs(deltaZ) + radius;
+        if (this.raycaster.intersectObjects(this.collisionObjects, true).length > 0) {
+          canMoveZ = false;
+        }
+      }
+
+      // Corner collision check if moving diagonally
+      if (canMoveX && canMoveZ && Math.abs(deltaX) > 0 && Math.abs(deltaZ) > 0) {
+        const moveDir = new THREE.Vector3(deltaX, 0, deltaZ).normalize();
+        this.raycaster.set(origin, moveDir);
+        this.raycaster.far = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ) + radius;
+        if (this.raycaster.intersectObjects(this.collisionObjects, true).length > 0) {
+          // Hit a corner, stop moving in the dominant direction or both
+          canMoveX = false;
+          canMoveZ = false;
+        }
+      }
+
+      if (canMoveX) this.body.position.x += deltaX;
+      if (canMoveZ) this.body.position.z += deltaZ;
     } else {
-      this.body.position.x = newX;
-      this.body.position.z = newZ;
+      this.body.position.x += deltaX;
+      this.body.position.z += deltaZ;
     }
   }
 

@@ -18,6 +18,9 @@ import { EventBus } from './engine/EventBus';
 import { GameState } from './engine/GameState';
 import { AudioManager } from './engine/audio/AudioManager';
 import { Level1 } from './levels/Level1_Awakening';
+import { Level2 } from './levels/Level2_TheDescent';
+import { Level3 } from './levels/Level3_TheCore';
+import { Level4 } from './levels/Level4_Escape';
 
 // ─── DOM Elements ───
 const loadingScreen = document.getElementById('loading-screen')!;
@@ -51,7 +54,13 @@ async function boot(): Promise<void> {
 
   // Register levels
   const level1 = new Level1();
+  const level2 = new Level2();
+  const level3 = new Level3();
+  const level4 = new Level4();
   sceneManager.register(level1);
+  sceneManager.register(level2);
+  sceneManager.register(level3);
+  sceneManager.register(level4);
 
   // Load Level 1
   await sceneManager.loadLevel('level1');
@@ -228,6 +237,57 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && InputManager.getPointerLocked()) {
     InputManager.exitPointerLock();
   }
+});
+
+// ─── Level Transitions ───
+EventBus.on('level:change', async (e) => {
+  const nextLevel = e.data?.levelId;
+  if (!nextLevel) return;
+  
+  // Transition effect
+  GameState.set({ isPaused: true });
+  loadingScreen.classList.remove('hidden');
+  document.querySelector('#loading-screen .label')!.textContent = `LOADING ${nextLevel.toUpperCase()}...`;
+  await sleep(1000);
+
+  await sceneManager.loadLevel(nextLevel);
+  const lvl = sceneManager.getActiveLevel() as any;
+  if (lvl.setCamera) lvl.setCamera(player.camera);
+  
+  // Reset player position for new levels
+  if (nextLevel === 'level2') {
+    player.setPosition(0, 0, -1);
+    player.setRotation(0); // Face negative Z (down the corridor)
+  } else if (nextLevel === 'level3') {
+    player.setPosition(0, 0, -2);
+    player.setRotation(0);
+  } else if (nextLevel === 'level4') {
+    player.setPosition(0, 0, -2);
+    player.setRotation(0);
+  } else {
+    player.setPosition(0, 0, 0);
+    player.setRotation(Math.PI);
+  }
+  
+  player.setCollisionObjects(lvl.getCollisionWalls ? lvl.getCollisionWalls() : []);
+  if (lvl.registerInteractables) lvl.registerInteractables();
+  
+  await sleep(500);
+  loadingScreen.classList.add('hidden');
+  GameState.set({ isPaused: false });
+});
+
+// ─── Victory ───
+EventBus.on('game:victory', async () => {
+  GameState.set({ isPaused: true, isPlaying: false });
+  loadingScreen.classList.remove('hidden');
+  document.querySelector('#loading-screen .label')!.textContent = 'SIGNAL LOST. (VICTORY)';
+  const bar = document.getElementById('load-bar');
+  if (bar) bar.style.width = '100%';
+  
+  // Wait then show title
+  await sleep(5000);
+  window.location.reload();
 });
 
 // ─── Title Screen Click Handler ───

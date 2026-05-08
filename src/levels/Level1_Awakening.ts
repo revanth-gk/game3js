@@ -130,15 +130,17 @@ export class Level1 implements GameLevel {
     door1.position.set(0, 0, -3);
     scene.add(door1);
     this.doors.push({ panel: panel1, open: false, progress: 0, targetX: -1.1 });
+    this.collisionWalls.push(panel1);
 
     // InteractionSystem is created in setCamera() after camera is available
   }
 
   private buildCorridor1(scene: THREE.Scene): void {
     // Corridor: 3 wide x 3 tall x 12 long, extending south from charging bay
-    const corridor = Factory.createCorridor(12, 3, 3);
+    const { group: corridor, walls } = Factory.createCorridor(12, 3, 3);
     corridor.position.set(0, 0, -9); // Center of corridor
     scene.add(corridor);
+    this.collisionWalls.push(...walls);
 
     // Flickering lights along corridor
     for (let i = 0; i < 4; i++) {
@@ -173,6 +175,7 @@ export class Level1 implements GameLevel {
     door2.position.set(0, 0, -15);
     scene.add(door2);
     this.doors.push({ panel: panel2, open: false, progress: 0, targetX: -1.1 });
+    this.collisionWalls.push(panel2);
 
     // Generator
     const generator = Factory.createGenerator();
@@ -207,6 +210,7 @@ export class Level1 implements GameLevel {
     door3.position.set(0, 0, -22);
     scene.add(door3);
     this.doors.push({ panel: panel3, open: false, progress: 0, targetX: -1.3 });
+    this.collisionWalls.push(panel3);
 
     // Space window on far wall
     const window1 = Factory.createSpaceWindow(8, 3);
@@ -435,6 +439,9 @@ export class Level1 implements GameLevel {
               text: '... do not ... trust ... the silence ... we are ... you are ...',
               duration: 6,
               typeSpeed: 20,
+              onComplete: () => {
+                EventBus.emit('level:change', { levelId: 'level2' });
+              }
             });
           }, 15000);
         },
