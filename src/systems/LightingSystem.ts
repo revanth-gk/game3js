@@ -35,16 +35,16 @@ export class LightingSystem {
   }
 
   createEmergencyLight(scene: THREE.Scene, pos: THREE.Vector3, id: string): THREE.PointLight {
-    const light = new THREE.PointLight(0xff1a1a, 1.5, 15, 2);
+    const light = new THREE.PointLight(0xff3333, 3.0, 18, 1.5);
     light.position.copy(pos);
     light.castShadow = true;
-    light.shadow.mapSize.set(512, 512);
-    light.shadow.bias = -0.005;
+    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.bias = -0.003;
     scene.add(light);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff1a1a }));
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff3333 }));
     bulb.position.copy(pos);
     scene.add(bulb);
-    this.register(id, light, { pulse: { speed: 1.5, min: 0.3, max: 1.8 } });
+    this.register(id, light, { pulse: { speed: 1.8, min: 0.8, max: 3.5 } });
     return light;
   }
 

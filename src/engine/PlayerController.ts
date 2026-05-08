@@ -72,6 +72,12 @@ export class PlayerController {
   private raycaster = new THREE.Raycaster();
   private collisionObjects: THREE.Object3D[] = [];
 
+  // Flashlight and battery
+  private flashlight?: THREE.SpotLight;
+  private flashlightHalo?: THREE.SpotLight;
+  private isFlashlightOn = false;
+  private flashlightBattery = 1.0;
+
   constructor(config: Partial<PlayerConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.currentHeight = this.config.height;
@@ -87,6 +93,28 @@ export class PlayerController {
     this.body.position.set(0, 0, 0);
     this.body.add(this.camera);
     this.camera.position.y = this.config.height;
+
+    // ─── Flashlight Setup ───
+    const targetObject = new THREE.Object3D();
+    targetObject.position.set(0, 0, -1);
+    this.camera.add(targetObject);
+
+    // Primary tactical beam: bright, focused white light
+    this.flashlight = new THREE.SpotLight(0xeaf2ff, 4.5, 25, Math.PI / 5, 0.4, 1.2);
+    this.flashlight.castShadow = true;
+    this.flashlight.shadow.mapSize.set(1024, 1024);
+    this.flashlight.shadow.bias = -0.001;
+    this.flashlight.position.set(0, 0, 0);
+    this.flashlight.target = targetObject;
+    this.flashlight.visible = false;
+    this.camera.add(this.flashlight);
+
+    // Secondary ambient halo: wide, soft cyan glow to simulate lens/air scattering
+    this.flashlightHalo = new THREE.SpotLight(0x6688ff, 1.2, 12, Math.PI / 2.5, 0.8, 1.5);
+    this.flashlightHalo.position.set(0, 0, 0);
+    this.flashlightHalo.target = targetObject;
+    this.flashlightHalo.visible = false;
+    this.camera.add(this.flashlightHalo);
 
     // Listen for camera events
     EventBus.on('camera:shake', (e) => {
@@ -133,12 +161,84 @@ export class PlayerController {
     this.updateCrouch(delta);
     this.updateShake(delta);
     this.updateGravity(delta);
+    this.updateFlashlight(delta);
 
     // Sync state
     const pos = this.body.position;
     GameState.set({
       playerPosition: { x: pos.x, y: pos.y, z: pos.z },
       playerRotation: { x: this.euler.x, y: this.euler.y },
+    });
+  }
+
+  toggleFlashlight(): void {
+    this.isFlashlightOn = !this.isFlashlightOn;
+    
+    // Ensure the visibility reflects the state if battery is not fully depleted
+    const hasBattery = this.flashlightBattery > 0;
+    if (this.flashlight) this.flashlight.visible = this.isFlashlightOn && hasBattery;
+    if (this.flashlightHalo) this.flashlightHalo.visible = this.isFlashlightOn && hasBattery;
+
+    // Play switch sound
+    EventBus.emit('audio:play', { sound: 'flashlight' });
+  }
+
+  private updateFlashlight(delta: number): void {
+    // Flashlight toggle input
+    if (InputManager.isActionJustPressed('flashlight')) {
+      this.toggleFlashlight();
+    }
+
+    // Battery depletion/recharge logic
+    if (this.isFlashlightOn) {
+      this.flashlightBattery = Math.max(0, this.flashlightBattery - delta / 90); // 90 seconds of continuous use
+      
+      const hasBattery = this.flashlightBattery > 0;
+      
+      // Flicker when battery is below 20%
+      if (this.flashlightBattery < 0.20 && hasBattery) {
+        const flickerChance = Math.sin(performance.now() * 0.05) > 0.2 ? 1.0 : 0.15;
+        const fade = this.flashlightBattery / 0.20;
+        if (this.flashlight) {
+          this.flashlight.visible = true;
+          this.flashlight.intensity = 4.5 * flickerChance * fade;
+        }
+        if (this.flashlightHalo) {
+          this.flashlightHalo.visible = true;
+          this.flashlightHalo.intensity = 1.2 * flickerChance * fade;
+        }
+      } else if (!hasBattery) {
+        // Battery depleted! Turn off flashlight
+        this.isFlashlightOn = false;
+        if (this.flashlight) this.flashlight.visible = false;
+        if (this.flashlightHalo) this.flashlightHalo.visible = false;
+        
+        EventBus.emit('dialogue:start', {
+          speaker: 'SUIT OS',
+          text: 'WARNING: Auxiliary power depleted. Flashlight offline. Core recharge required.',
+          duration: 4,
+          typeSpeed: 30
+        });
+      } else {
+        // Normal state
+        if (this.flashlight) {
+          this.flashlight.visible = true;
+          this.flashlight.intensity = 4.5;
+        }
+        if (this.flashlightHalo) {
+          this.flashlightHalo.visible = true;
+          this.flashlightHalo.intensity = 1.2;
+        }
+      }
+    } else {
+      // Slow recharge when off
+      this.flashlightBattery = Math.min(1.0, this.flashlightBattery + delta / 45); // 45 seconds to fully recharge
+    }
+
+    // Emit battery status update for HUD
+    EventBus.emit('flashlight:battery', {
+      battery: this.flashlightBattery,
+      active: this.isFlashlightOn
     });
   }
 

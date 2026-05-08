@@ -152,6 +152,37 @@ EventBus.on('audio:play', (e) => {
     case 'terminal': audio.playTerminalSound(); break;
     case 'powerup': audio.playPowerUpSound(); break;
     case 'signal': audio.playSignalSound(); break;
+    case 'flashlight': audio.playTone(1600, 0.05, 0.12, 'square'); break;
+  }
+});
+
+// ─── Flashlight HUD Updates ───
+const batteryFill = document.getElementById('flashlight-battery');
+const statusText = document.getElementById('flashlight-status');
+const stateText = document.getElementById('flashlight-state-text');
+
+EventBus.on('flashlight:battery', (e) => {
+  const battery = e.data?.battery ?? 1.0;
+  const active = e.data?.active ?? false;
+
+  if (batteryFill) {
+    batteryFill.style.width = `${battery * 100}%`;
+    if (battery < 0.25) {
+      batteryFill.style.background = '#ff3333';
+      batteryFill.style.boxShadow = '0 0 10px rgba(255, 51, 51, 0.6)';
+    } else {
+      batteryFill.style.background = '#00ffcc';
+      batteryFill.style.boxShadow = '0 0 10px rgba(0, 255, 204, 0.6)';
+    }
+  }
+
+  if (statusText) {
+    statusText.textContent = `${Math.round(battery * 100)}%`;
+  }
+
+  if (stateText) {
+    stateText.textContent = active ? 'ACTIVE' : 'OFF';
+    stateText.className = active ? 'status-on' : 'status-off';
   }
 });
 

@@ -91,7 +91,7 @@ export function createGenerator(): THREE.Group {
 
 /** Create a wall panel segment. */
 export function createWallPanel(w: number, h: number): THREE.Mesh {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x0d0d1a, metalness: 0.6, roughness: 0.5, emissive: 0x000811, emissiveIntensity: 0.05 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8c94a8, metalness: 0.1, roughness: 0.7, emissive: 0x151c2d, emissiveIntensity: 0.25 });
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -100,7 +100,7 @@ export function createWallPanel(w: number, h: number): THREE.Mesh {
 
 /** Create a floor tile. */
 export function createFloor(w: number, d: number): THREE.Mesh {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x0a0a15, metalness: 0.4, roughness: 0.7 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x7a8095, metalness: 0.1, roughness: 0.8 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.receiveShadow = true;
@@ -109,7 +109,7 @@ export function createFloor(w: number, d: number): THREE.Mesh {
 
 /** Create a ceiling tile. */
 export function createCeiling(w: number, d: number, h: number): THREE.Mesh {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x0d0d18, metalness: 0.3, roughness: 0.8 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x70768a, metalness: 0.1, roughness: 0.8 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   mesh.rotation.x = Math.PI / 2;
   mesh.position.y = h;
@@ -187,5 +187,12 @@ export function createChargingPod(): THREE.Group {
     strip.position.set(x, 1, -1);
     group.add(strip);
   });
+
+  // Neon glowing pod interior light to cast bright sci-fi light on start
+  const podLight = new THREE.PointLight(0x00ffcc, 4.0, 7, 1.2);
+  podLight.position.set(0, 1.2, -0.6);
+  podLight.castShadow = true;
+  group.add(podLight);
+
   return group;
 }

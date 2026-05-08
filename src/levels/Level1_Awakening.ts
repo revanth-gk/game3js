@@ -38,7 +38,7 @@ export class Level1 implements GameLevel {
   async init(scene: THREE.Scene): Promise<void> {
     this.scene = scene;
     // Camera ref is set externally via setCamera
-    scene.fog = new THREE.FogExp2(0x020008, 0.015);
+    scene.fog = new THREE.FogExp2(0x020008, 0.012);
 
     // ─── Build Station Geometry ───
     this.buildChargingBay(scene);
@@ -46,8 +46,8 @@ export class Level1 implements GameLevel {
     this.buildGeneratorRoom(scene);
     this.buildMainHall(scene);
 
-    // ─── Ambient Light (very dim) ───
-    const ambient = new THREE.AmbientLight(0x404050, 0.5);
+    // ─── Ambient Light (maximized baseline visibility) ───
+    const ambient = new THREE.AmbientLight(0xffffff, 2.5);
     scene.add(ambient);
 
     // ─── Particles (dust motes) ───
@@ -65,7 +65,7 @@ export class Level1 implements GameLevel {
     // ─── Initial Dialogue ───
     setTimeout(() => {
       this.dialogueSystem.queueMultiple([
-        { speaker: 'SYSTEM', text: 'EMERGENCY PROTOCOL ACTIVE. All primary systems offline.', duration: 4, typeSpeed: 35 },
+        { speaker: 'SYSTEM', text: 'EMERGENCY PROTOCOL ACTIVE. All primary systems offline. Press [F] to toggle tactical flashlight.', duration: 5, typeSpeed: 35 },
         { speaker: 'SYSTEM', text: 'Android unit RE-7 — reboot sequence complete. Motor functions restored.', duration: 5, typeSpeed: 35 },
         { speaker: 'SYSTEM', text: 'Directive: Locate auxiliary generator. Restore power to Sector 7G.', duration: 0, typeSpeed: 30 },
       ]);
@@ -103,8 +103,8 @@ export class Level1 implements GameLevel {
   // ─── ROOM BUILDERS ───
 
   private buildChargingBay(scene: THREE.Scene): void {
-    // Room: 6x3x6
-    const room = this.buildRoom(scene, 6, 3, 6, 0, 0, 0);
+    // Room: 6x3x6, has back door (to corridor)
+    const room = this.buildRoom(scene, 6, 3, 6, 0, 0, 0, false, true);
     
     // Charging pod
     const pod = Factory.createChargingPod();
@@ -115,6 +115,15 @@ export class Level1 implements GameLevel {
     // Emergency lights
     this.lightingSystem.createEmergencyLight(scene, new THREE.Vector3(-2, 2.7, 0), 'bay_emerg_1');
     this.lightingSystem.createEmergencyLight(scene, new THREE.Vector3(2, 2.7, 0), 'bay_emerg_2');
+
+    // Standby overhead ceiling panel flickering light (adds gorgeous cool white-blue atmosphere)
+    this.lightingSystem.createFlickeringLight(scene, new THREE.Vector3(0, 2.8, 0), 'bay_ceiling_standby', 0x99ccff);
+
+    // Main overhead room light (floods the starting room with clear, bright white light)
+    const overheadMainLight = new THREE.PointLight(0xffffff, 6.0, 15, 1.0);
+    overheadMainLight.position.set(0, 2.8, 0);
+    overheadMainLight.castShadow = true;
+    scene.add(overheadMainLight);
 
     // Door to corridor (south wall, centered)
     const { group: door1, panel: panel1 } = Factory.createDoor();
@@ -156,8 +165,8 @@ export class Level1 implements GameLevel {
   }
 
   private buildGeneratorRoom(scene: THREE.Scene): void {
-    // Room: 8x3.5x6, at end of corridor
-    const room = this.buildRoom(scene, 8, 3.5, 6, 0, 0, -18);
+    // Room: 8x3.5x6, has front door (from corridor) and back door (to main hall)
+    const room = this.buildRoom(scene, 8, 3.5, 6, 0, 0, -18, true, true);
 
     // Door to generator room
     const { group: door2, panel: panel2 } = Factory.createDoor();
@@ -190,8 +199,8 @@ export class Level1 implements GameLevel {
   }
 
   private buildMainHall(scene: THREE.Scene): void {
-    // Large room after generator: 12x4x10
-    const room = this.buildRoom(scene, 12, 4, 10, 0, 0, -27);
+    // Large room after generator: 12x4x10, has front door (from generator room)
+    const room = this.buildRoom(scene, 12, 4, 10, 0, 0, -27, true, false);
 
     // Door to main hall
     const { group: door3, panel: panel3 } = Factory.createDoor(2.2, 3.2);
@@ -227,8 +236,8 @@ export class Level1 implements GameLevel {
     this.lightingSystem.createEmergencyLight(scene, new THREE.Vector3(0, 3.8, -27), 'hall_emerg');
   }
 
-  /** Build a simple rectangular room with collision walls. */
-  private buildRoom(scene: THREE.Scene, w: number, h: number, d: number, x: number, y: number, z: number): THREE.Group {
+  /** Build a simple rectangular room with collision walls and door gaps. */
+  private buildRoom(scene: THREE.Scene, w: number, h: number, d: number, x: number, y: number, z: number, hasFrontDoor = false, hasBackDoor = false): THREE.Group {
     const group = new THREE.Group();
     group.position.set(x, y, z);
 
@@ -238,8 +247,8 @@ export class Level1 implements GameLevel {
     const ceiling = Factory.createCeiling(w, d, h);
     group.add(ceiling);
 
-    // Walls
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x0d0d1a, metalness: 0.6, roughness: 0.5, emissive: 0x000811, emissiveIntensity: 0.03 });
+    // Walls - highly light-reflective, industrial steel
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x8c94a8, metalness: 0.1, roughness: 0.7, emissive: 0x151c2d, emissiveIntensity: 0.25 });
 
     // Left wall
     const left = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, d), wallMat);
@@ -257,21 +266,79 @@ export class Level1 implements GameLevel {
     group.add(right);
     this.collisionWalls.push(right);
 
-    // Back wall
-    const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), wallMat);
-    back.position.set(0, h / 2, -d / 2);
-    back.castShadow = true;
-    back.receiveShadow = true;
-    group.add(back);
-    this.collisionWalls.push(back);
+    // Back wall (z = -d / 2)
+    if (hasBackDoor) {
+      const sideWidth = (w - 1.8) / 2;
 
-    // Front wall (with door gap — simplified, full wall for now)
-    const front = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), wallMat);
-    front.position.set(0, h / 2, d / 2);
-    front.castShadow = true;
-    front.receiveShadow = true;
-    group.add(front);
-    this.collisionWalls.push(front);
+      const leftPart = new THREE.Mesh(new THREE.BoxGeometry(sideWidth, h, 0.1), wallMat);
+      leftPart.position.set(-w / 2 + sideWidth / 2, h / 2, -d / 2);
+      leftPart.castShadow = true;
+      leftPart.receiveShadow = true;
+      group.add(leftPart);
+      this.collisionWalls.push(leftPart);
+
+      const rightPart = new THREE.Mesh(new THREE.BoxGeometry(sideWidth, h, 0.1), wallMat);
+      rightPart.position.set(w / 2 - sideWidth / 2, h / 2, -d / 2);
+      rightPart.castShadow = true;
+      rightPart.receiveShadow = true;
+      group.add(rightPart);
+      this.collisionWalls.push(rightPart);
+
+      // Top header above door
+      if (h > 2.6) {
+        const headerHeight = h - 2.6;
+        const headerPart = new THREE.Mesh(new THREE.BoxGeometry(1.8, headerHeight, 0.1), wallMat);
+        headerPart.position.set(0, h - headerHeight / 2, -d / 2);
+        headerPart.castShadow = true;
+        headerPart.receiveShadow = true;
+        group.add(headerPart);
+        this.collisionWalls.push(headerPart);
+      }
+    } else {
+      const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), wallMat);
+      back.position.set(0, h / 2, -d / 2);
+      back.castShadow = true;
+      back.receiveShadow = true;
+      group.add(back);
+      this.collisionWalls.push(back);
+    }
+
+    // Front wall (z = d / 2)
+    if (hasFrontDoor) {
+      const sideWidth = (w - 1.8) / 2;
+
+      const leftPart = new THREE.Mesh(new THREE.BoxGeometry(sideWidth, h, 0.1), wallMat);
+      leftPart.position.set(-w / 2 + sideWidth / 2, h / 2, d / 2);
+      leftPart.castShadow = true;
+      leftPart.receiveShadow = true;
+      group.add(leftPart);
+      this.collisionWalls.push(leftPart);
+
+      const rightPart = new THREE.Mesh(new THREE.BoxGeometry(sideWidth, h, 0.1), wallMat);
+      rightPart.position.set(w / 2 - sideWidth / 2, h / 2, d / 2);
+      rightPart.castShadow = true;
+      rightPart.receiveShadow = true;
+      group.add(rightPart);
+      this.collisionWalls.push(rightPart);
+
+      // Top header above door
+      if (h > 2.6) {
+        const headerHeight = h - 2.6;
+        const headerPart = new THREE.Mesh(new THREE.BoxGeometry(1.8, headerHeight, 0.1), wallMat);
+        headerPart.position.set(0, h - headerHeight / 2, d / 2);
+        headerPart.castShadow = true;
+        headerPart.receiveShadow = true;
+        group.add(headerPart);
+        this.collisionWalls.push(headerPart);
+      }
+    } else {
+      const front = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1), wallMat);
+      front.position.set(0, h / 2, d / 2);
+      front.castShadow = true;
+      front.receiveShadow = true;
+      group.add(front);
+      this.collisionWalls.push(front);
+    }
 
     // Wall trim (emissive stripe at waist height)
     const trimMat = new THREE.MeshBasicMaterial({ color: 0x001a33 });
